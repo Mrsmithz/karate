@@ -25,6 +25,7 @@ package io.karatelabs.cli;
 
 import io.karatelabs.output.Console;
 import io.karatelabs.core.MockServer;
+import io.karatelabs.http.HttpServerExecutionMode;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
@@ -102,6 +103,25 @@ public class MockCommand implements Callable<Integer> {
     )
     boolean watch;
 
+    @Option(
+            names = {"--execution-mode"},
+            description = "Request execution mode: virtual-thread or netty (default: virtual-thread)"
+    )
+    String executionMode = "virtual-thread";
+
+    @Option(
+            names = {"--workers"},
+            description = "Isolated mock-handler workers (default: 1; >1 for stateless/high-throughput mocks)"
+    )
+    Integer workers = 1;
+
+    @Option(
+            names = {"--http2"},
+            description = "Enable HTTP/2 for HTTPS mock servers via ALPN (default: true)",
+            negatable = true
+    )
+    boolean http2 = true;
+
     @Override
     public Integer call() {
         try {
@@ -136,6 +156,10 @@ public class MockCommand implements Callable<Integer> {
                 builder.watch(true);
             }
 
+            builder.executionMode(HttpServerExecutionMode.fromString(executionMode));
+            builder.workers(workers);
+            builder.http2(http2);
+
             // Start server
             MockServer server = builder.start();
 
@@ -152,6 +176,9 @@ public class MockCommand implements Callable<Integer> {
             if (watch) {
                 Console.println("  Watch: enabled (hot-reload on file change)");
             }
+            Console.println("  Execution mode: " + executionMode);
+            Console.println("  Workers: " + workers);
+            Console.println("  HTTP/2: " + (http2 ? "enabled for HTTPS" : "disabled"));
 
             Console.println();
             Console.println(Console.yellow("Press Ctrl+C to stop the server"));

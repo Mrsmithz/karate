@@ -417,6 +417,8 @@ Scenario: requestPath.startsWith('/proxy')
 // Start mock server from feature file
 MockServer server = MockServer.feature("api.feature")
     .port(8080)
+    .executionMode(HttpServerExecutionMode.VIRTUAL_THREAD)
+    .workers(1)
     .ssl(true)
     .arg(Map.of("key", "value"))
     .start();
@@ -434,6 +436,13 @@ MockServer server = MockServer.featureString("""
 MockServer server = MockServer.feature("api.feature")
     .port(8080)
     .watch(true)
+    .start();
+
+// Stateless/high-throughput mode with isolated handler workers
+MockServer server = MockServer.feature("api.feature")
+    .port(8443)
+    .ssl(true)
+    .workers(32)
     .start();
 
 // Get server info
@@ -478,6 +487,10 @@ karate mock -m api.feature -p 8443 --ssl --cert cert.pem --key key.pem
 
 # With watch mode (hot-reload on file changes)
 karate mock -m api.feature -p 8080 -W
+
+# Compare execution modes
+karate mock -m api.feature -p 8443 --ssl --execution-mode virtual-thread
+karate mock -m api.feature -p 8443 --ssl --execution-mode netty
 ```
 
 CLI options:
@@ -488,8 +501,25 @@ CLI options:
 - `-k, --key <file>` - SSL private key (PEM)
 - `-W, --watch` - Enable hot-reload when feature files change
 - `--path-prefix <prefix>` - URL path prefix to strip
+- `--execution-mode <virtual-thread|netty>` - Handler execution mode (default: virtual-thread)
+- `--workers <n>` - Isolated mock-handler workers (default: 1; use >1 for stateless mocks)
+- `--[no-]http2` - Enable HTTP/2 for HTTPS mock servers via ALPN (default: enabled)
 
 ---
+
+## Protocol and Execution Tuning
+
+HTTPS mock servers enable HTTP/2 by default. Clients that support ALPN negotiate
+`h2`; clients that do not continue to use HTTP/1.1. Plain HTTP remains HTTP/1.1.
+
+The default execution mode is hybrid: Netty event-loop threads handle I/O and
+protocol work, while mock feature matching and scenario execution run on Java 21
+virtual threads. Use `--execution-mode netty` to force pure Netty event-loop
+execution for benchmarking or regression isolation.
+
+`workers(1)` preserves stateful mock semantics. Higher worker counts create
+isolated mock handlers and round-robin requests across them, which is intended
+for stateless/high-throughput mocks.
 
 ## SSL/TLS Configuration
 

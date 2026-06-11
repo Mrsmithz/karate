@@ -34,6 +34,7 @@ import io.karatelabs.http.HttpClientFactory;
 import io.karatelabs.http.HttpRequest;
 import io.karatelabs.http.HttpRequestBuilder;
 import io.karatelabs.http.HttpResponse;
+import io.karatelabs.http.HttpServerExecutionMode;
 import io.karatelabs.js.JavaInvokable;
 import io.karatelabs.markup.Markup;
 import io.karatelabs.js.JavaCallable;
@@ -957,6 +958,15 @@ public class KarateJs extends KarateJsBase implements PerfContext {
                 }
                 if (config.containsKey("pathPrefix")) {
                     builder.pathPrefix((String) config.get("pathPrefix"));
+                }
+                if (config.containsKey("http2")) {
+                    builder.http2(Boolean.TRUE.equals(config.get("http2")));
+                }
+                if (config.containsKey("executionMode")) {
+                    builder.executionMode(HttpServerExecutionMode.fromString((String) config.get("executionMode")));
+                }
+                if (config.containsKey("workers")) {
+                    builder.workers(((Number) config.get("workers")).intValue());
                 }
             } else {
                 throw new RuntimeException("start() argument must be a string path or config map");

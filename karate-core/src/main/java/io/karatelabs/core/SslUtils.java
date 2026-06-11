@@ -24,6 +24,8 @@
 package io.karatelabs.core;
 
 import io.karatelabs.output.LogContext;
+import io.netty.handler.ssl.ApplicationProtocolConfig;
+import io.netty.handler.ssl.ApplicationProtocolNames;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.util.SelfSignedCertificate;
@@ -90,6 +92,13 @@ public class SslUtils {
      * Generate a Netty SslContext for server use.
      */
     public static SslContext generateNettySslContext() {
+        return generateNettySslContext(false);
+    }
+
+    /**
+     * Generate a Netty SslContext for server use.
+     */
+    public static SslContext generateNettySslContext(boolean http2) {
         try {
             java.util.Date notBefore = new java.util.Date();
             java.util.Date notAfter = new java.util.Date(notBefore.getTime() + (86400000L * VALIDITY_DAYS));
@@ -97,7 +106,7 @@ public class SslUtils {
             @SuppressWarnings("deprecation")
             SelfSignedCertificate ssc = new SelfSignedCertificate("localhost", notBefore, notAfter);
 
-            return SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
+            return configureAlpn(SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()), http2).build();
         } catch (Exception e) {
             throw new RuntimeException("failed to generate Netty SSL context: " + e.getMessage(), e);
         }
@@ -107,8 +116,15 @@ public class SslUtils {
      * Create a Netty SslContext from PEM files.
      */
     public static SslContext createNettySslContext(File certFile, File keyFile) {
+        return createNettySslContext(certFile, keyFile, false);
+    }
+
+    /**
+     * Create a Netty SslContext from PEM files.
+     */
+    public static SslContext createNettySslContext(File certFile, File keyFile, boolean http2) {
         try {
-            return SslContextBuilder.forServer(certFile, keyFile).build();
+            return configureAlpn(SslContextBuilder.forServer(certFile, keyFile), http2).build();
         } catch (Exception e) {
             throw new RuntimeException("failed to create SSL context from files: " + e.getMessage(), e);
         }
@@ -119,6 +135,26 @@ public class SslUtils {
      */
     public static SslContext createNettySslContext(String certPath, String keyPath) {
         return createNettySslContext(new File(certPath), new File(keyPath));
+    }
+
+    /**
+     * Create a Netty SslContext from PEM file paths.
+     */
+    public static SslContext createNettySslContext(String certPath, String keyPath, boolean http2) {
+        return createNettySslContext(new File(certPath), new File(keyPath), http2);
+    }
+
+    private static SslContextBuilder configureAlpn(SslContextBuilder builder, boolean http2) {
+        if (!http2) {
+            return builder;
+        }
+        return builder.applicationProtocolConfig(new ApplicationProtocolConfig(
+                ApplicationProtocolConfig.Protocol.ALPN,
+                ApplicationProtocolConfig.SelectorFailureBehavior.NO_ADVERTISE,
+                ApplicationProtocolConfig.SelectedListenerFailureBehavior.ACCEPT,
+                ApplicationProtocolNames.HTTP_2,
+                ApplicationProtocolNames.HTTP_1_1
+        ));
     }
 
     /**

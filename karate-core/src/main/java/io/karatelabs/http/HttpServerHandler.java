@@ -76,19 +76,22 @@ public class HttpServerHandler extends SimpleChannelInboundHandler<FullHttpReque
             return;
         }
         try {
-            HttpResponse response = server.handler.apply(request);
-            FullHttpResponse res = toResponse(response);
-            int delay = response.getDelay();
-            if (delay > 0) {
-                // Use Netty's non-blocking scheduler for delay
-                ctx.executor().schedule(() -> ctx.writeAndFlush(res), delay, TimeUnit.MILLISECONDS);
-            } else {
-                ctx.writeAndFlush(res);
-            }
+            server.handle(ctx, request);
         } catch (Exception e) {
             String message = e.getMessage();
             logger.error("http server error: {}", message);
             ctx.writeAndFlush(error(message));
+        }
+    }
+
+    static void writeResponse(ChannelHandlerContext ctx, HttpResponse response) {
+        FullHttpResponse res = toResponse(response);
+        int delay = response.getDelay();
+        if (delay > 0) {
+            // Use Netty's non-blocking scheduler for delay.
+            ctx.executor().schedule(() -> ctx.writeAndFlush(res), delay, TimeUnit.MILLISECONDS);
+        } else {
+            ctx.writeAndFlush(res);
         }
     }
 

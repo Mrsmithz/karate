@@ -594,6 +594,8 @@ Start a mock server:
 
 ```bash
 karate mock --port 8080 mocks/
+karate mock -m api.feature -p 8443 --ssl --execution-mode virtual-thread --workers 32
+karate mock -m api.feature -p 8443 --ssl --execution-mode netty
 ```
 
 ### `karate mcp`

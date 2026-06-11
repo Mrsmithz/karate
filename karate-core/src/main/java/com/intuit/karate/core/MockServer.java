@@ -313,6 +313,33 @@ public class MockServer {
         }
 
         /**
+         * Enable HTTP/2 for HTTPS mock servers.
+         */
+        @Deprecated(since = "2.0", forRemoval = true)
+        public Builder http2(boolean http2) {
+            delegate.http2(http2);
+            return this;
+        }
+
+        /**
+         * Select request execution mode: virtual-thread or netty.
+         */
+        @Deprecated(since = "2.0", forRemoval = true)
+        public Builder executionMode(String executionMode) {
+            delegate.executionMode(io.karatelabs.http.HttpServerExecutionMode.fromString(executionMode));
+            return this;
+        }
+
+        /**
+         * Configure isolated mock-handler workers.
+         */
+        @Deprecated(since = "2.0", forRemoval = true)
+        public Builder workers(int workers) {
+            delegate.workers(workers);
+            return this;
+        }
+
+        /**
          * Start the mock server.
          */
         @Deprecated(since = "2.0", forRemoval = true)

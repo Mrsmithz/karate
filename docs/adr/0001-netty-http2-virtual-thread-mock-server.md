@@ -1,0 +1,3 @@
+# Netty HTTP/2 and virtual-thread mock server execution
+
+Karate mock servers use the existing Netty transport rather than introducing Spring Boot: Netty already owns the embedded server API, TLS, WebSocket, SSE, and test surface. HTTPS mock servers prefer HTTP/2 via ALPN and fall back to HTTP/1.1, while request handling defaults to a hybrid model where Netty event loops do socket/protocol work and Java 21 virtual threads do mock feature matching and execution. Pure Netty event-loop execution remains selectable for regression testing and benchmarking, and multi-worker mock execution is opt-in because existing stateful mocks can depend on serialized shared globals.

@@ -28,6 +28,8 @@ import io.karatelabs.gherkin.Feature;
 import io.karatelabs.http.HttpRequest;
 import io.karatelabs.http.HttpResponse;
 import io.karatelabs.http.HttpServer;
+import io.karatelabs.http.HttpServerExecutionMode;
+import io.karatelabs.http.HttpServerOptions;
 import io.karatelabs.js.SimpleObject;
 import io.karatelabs.output.LogContext;
 import io.netty.handler.ssl.SslContext;
@@ -38,6 +40,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 /**
@@ -185,6 +188,9 @@ public class MockServer implements SimpleObject {
         private String keyPath;
         private SslContext customSslContext;
         private boolean watch;
+        private boolean http2 = true;
+        private int workers = 1;
+        private HttpServerExecutionMode executionMode = HttpServerExecutionMode.VIRTUAL_THREAD;
 
         private Builder() {
         }
@@ -284,6 +290,36 @@ public class MockServer implements SimpleObject {
         }
 
         /**
+         * Enable HTTP/2 for HTTPS mock servers. When enabled, HTTPS mock servers
+         * prefer HTTP/2 and fall back to HTTP/1.1 via ALPN.
+         */
+        public Builder http2(boolean http2) {
+            this.http2 = http2;
+            return this;
+        }
+
+        /**
+         * Select where request handler work executes.
+         */
+        public Builder executionMode(HttpServerExecutionMode executionMode) {
+            this.executionMode = executionMode == null ? HttpServerExecutionMode.VIRTUAL_THREAD : executionMode;
+            return this;
+        }
+
+        /**
+         * Configure isolated mock-handler workers. The default of 1 preserves
+         * stateful mock semantics; values greater than 1 are intended for
+         * stateless/high-throughput mocks.
+         */
+        public Builder workers(int workers) {
+            if (workers < 1) {
+                throw new IllegalArgumentException("workers must be >= 1");
+            }
+            this.workers = workers;
+            return this;
+        }
+
+        /**
          * Start the mock server.
          */
         public MockServer start() {
@@ -295,14 +331,37 @@ public class MockServer implements SimpleObject {
             Function<HttpRequest, HttpResponse> requestHandler;
             MockHandler handler;
 
-            if (watch) {
-                ReloadingHandler reloadingHandler = new ReloadingHandler(features, args, pathPrefix);
-                handler = reloadingHandler.getHandler();
-                requestHandler = reloadingHandler;
-                logger.info("watch mode enabled - features will be reloaded when modified");
+            if (workers == 1) {
+                if (watch) {
+                    ReloadingHandler reloadingHandler = new ReloadingHandler(features, args, pathPrefix);
+                    handler = reloadingHandler.getHandler();
+                    requestHandler = reloadingHandler;
+                    logger.info("watch mode enabled - features will be reloaded when modified");
+                } else {
+                    handler = new MockHandler(features, args, pathPrefix);
+                    requestHandler = handler;
+                }
             } else {
-                handler = new MockHandler(features, args, pathPrefix);
-                requestHandler = handler;
+                List<Function<HttpRequest, HttpResponse>> handlers = new ArrayList<>();
+                MockHandler first = null;
+                for (int i = 0; i < workers; i++) {
+                    if (watch) {
+                        ReloadingHandler reloadingHandler = new ReloadingHandler(features, args, pathPrefix);
+                        if (first == null) {
+                            first = reloadingHandler.getHandler();
+                        }
+                        handlers.add(reloadingHandler);
+                    } else {
+                        MockHandler workerHandler = new MockHandler(features, args, pathPrefix);
+                        if (first == null) {
+                            first = workerHandler;
+                        }
+                        handlers.add(workerHandler);
+                    }
+                }
+                handler = first;
+                requestHandler = new RoundRobinHandler(handlers);
+                logger.info("mock handler initialized with {} isolated worker(s)", workers);
             }
 
             SslContext sslContext = null;
@@ -310,18 +369,38 @@ public class MockServer implements SimpleObject {
                 if (customSslContext != null) {
                     sslContext = customSslContext;
                 } else if (certPath != null && keyPath != null) {
-                    sslContext = SslUtils.createNettySslContext(certPath, keyPath);
+                    sslContext = SslUtils.createNettySslContext(certPath, keyPath, http2);
                 } else {
-                    sslContext = SslUtils.generateNettySslContext();
+                    sslContext = SslUtils.generateNettySslContext(http2);
                 }
             }
 
-            HttpServer httpServer = HttpServer.start(port, sslContext, requestHandler);
+            HttpServerOptions options = new HttpServerOptions()
+                    .http2(http2)
+                    .executionMode(executionMode);
+            HttpServer httpServer = HttpServer.start(port, sslContext, requestHandler, options);
             int actualPort = httpServer.getPort();
 
             String protocol = ssl ? "https" : "http";
             logger.info("mock server started on {}://localhost:{}", protocol, actualPort);
             return new MockServer(httpServer, handler, actualPort);
+        }
+
+    }
+
+    private static class RoundRobinHandler implements Function<HttpRequest, HttpResponse> {
+
+        private final List<Function<HttpRequest, HttpResponse>> handlers;
+        private final AtomicInteger next = new AtomicInteger();
+
+        RoundRobinHandler(List<Function<HttpRequest, HttpResponse>> handlers) {
+            this.handlers = handlers;
+        }
+
+        @Override
+        public HttpResponse apply(HttpRequest request) {
+            int index = Math.floorMod(next.getAndIncrement(), handlers.size());
+            return handlers.get(index).apply(request);
         }
 
     }

@@ -1,0 +1,12 @@
+starting benchmark...
+spawning thread #0: 100 total client(s). 20000 total requests
+
+finished in 39.72ms, 0.00 req/s, 0B/s
+requests: 20000 total, 0 started, 0 done, 0 succeeded, 20000 failed, 20000 errored, 0 timeout
+status codes: 0 2xx, 0 3xx, 0 4xx, 0 5xx
+traffic: 0B (0) total, 0B (0) headers (space savings 0.00%), 0B (0) data
+                 min         max         median     p95        p99        mean         sd        +/- sd
+request     :        0us         0us         0us        0us        0us        0us         0us     0.00%
+connect     :        0us         0us         0us        0us        0us        0us         0us     0.00%
+TTFB        :        0us         0us         0us        0us        0us        0us         0us     0.00%
+req/s       :       0.00        0.00        0.00       0.00       0.00       0.00        0.00   100.00%

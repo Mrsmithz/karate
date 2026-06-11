@@ -1,0 +1,23 @@
+{
+  "run_id": "20260611T071121Z",
+  "requests": 20000,
+  "connections": 100,
+  "streams": 100,
+  "results": {
+    
+    "tuned_hybrid_h2": {
+      "rps": "0.00",
+      "output_file": "runs/20260611T071121Z-tuned-hybrid-h2.txt",
+      "jfr_file": "runs/20260611T071121Z-tuned-hybrid.jfr",
+      "virtual_thread_pinned_events": "runs/20260611T071121Z-virtual-thread-pinned.txt"
+    },
+    "tuned_hybrid_h1": {
+      "rps": "0.00",
+      "output_file": "runs/20260611T071121Z-tuned-hybrid-h1.txt"
+    },
+    "tuned_pure_netty_h2": {
+      "rps": "0.00",
+      "output_file": "runs/20260611T071121Z-tuned-pure-netty-h2.txt"
+    }
+  }
+}
